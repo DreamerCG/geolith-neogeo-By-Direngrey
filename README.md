@@ -8,13 +8,26 @@ service `GEOLITH_CORE`.
 
 ## Installation
 
-Copiez `install.sh`, `VERSION` et le dossier `system` en
+Pour installer depuis l'archive du depot, si elle contient les dossiers `bios`
+et `roms`, executez en tant que root :
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/DreamerCG/geolith-neogeo-By-Direngrey/main/install.sh | bash
+```
+
+Cette commande necessite `curl` et `unzip`.
+
+Pour une installation manuelle :
+
+Copiez `install.sh`, `VERSION` et les dossiers `system`, `bios` et `roms` en
 conservant leur arborescence sur Batocera. Par exemple :
 
 ```text
 /userdata/roms/ports/GeoLith/
   install.sh
   VERSION
+  bios/
+  roms/
   system/services/GEOLITH_CORE
   system/configs/emulationstation/
     es_systems_neogeo.cfg
@@ -28,9 +41,20 @@ Les versions existantes differentes sont sauvegardees avant
 remplacement. L'ancien fichier d'options RetroArch `neogeo.opt`, s'il existe,
 est egalement sauvegarde afin de laisser EmulationStation gerer les options.
 Le journal d'installation est disponible dans `/tmp/geolith-install.log`.
+L'ecran detaille chaque etape : controles prealables, telechargements, service,
+configurations, copie des fichiers, checksums et verification des BIOS.
 
-Les BIOS requis dependent des systemes utilises : placez les archives
-necessaires dans `/userdata/bios`. L'installateur signale celles qui manquent.
+L'installateur copie les fichiers locaux de `bios` dans `/userdata/bios` et
+ceux de `roms` dans `/userdata/roms`, en conservant les sous-dossiers. Les
+fichiers identiques ne sont pas recopies ; les fichiers existants differents
+sont sauvegardes dans `/userdata/system/geolith/backups` avant remplacement.
+Les dossiers source ne doivent pas contenir de liens symboliques. Un manifeste
+de checksums SHA-256 dans `/userdata/system/geolith/assets` permet une
+reinstallation sans les sources si tous les fichiers installes sont encore
+presents et inchanges. Si un dossier
+source est fourni, ses fichiers sont compares et copies si necessaire. Les
+BIOS requis dependent des systemes utilises : l'installateur signale les
+archives manquantes apres la copie.
 
 ## Mises a jour
 
@@ -43,7 +67,10 @@ compte apres son prochain redemarrage ; le service ne le redemarre pas.
 
 La copie installee de l'installateur se trouve dans
 `/userdata/system/geolith/installer`. La copie initialement telechargee n'est
-pas modifiee ; pour une reinstallation manuelle, utilisez la copie installee.
+pas modifiee ; la copie installee utilise les marqueurs pour verifier les BIOS
+et ROMs existants lors d'une reinstallation manuelle. Si des fichiers manquent,
+replacez leurs dossiers source a cote de l'installateur. Les mises a jour
+automatiques ne telechargent ni ne remplacent les BIOS et ROMs.
 Le journal des mises a jour se trouve dans `/userdata/system/geolith/update.log`.
 Une verification est relancee au prochain demarrage apres une erreur reseau.
 Pour publier une mise a jour de l'installateur, augmentez `VERSION` au format
