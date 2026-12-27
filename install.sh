@@ -7,21 +7,30 @@
 
 set -e
 
+print_message() {
+    local color="$1" message="$2"
+    if [ -t 1 ] && [ "${TERM:-dumb}" != "dumb" ] && [ -z "${NO_COLOR:-}" ]; then
+        printf '%s%s\033[0m\n' "$color" "$message"
+    else
+        printf '%s\n' "$message"
+    fi
+}
+
 if [ -z "${BASH_SOURCE[0]:-}" ]; then
     if [ "$(id -u)" -ne 0 ]; then
-        echo "[ERREUR] Lancez cette commande en tant que root." >&2
+        print_message $'\033[31m' "[ERREUR] Lancez cette commande en tant que root." >&2
         exit 1
     fi
     for command_name in curl unzip; do
         if ! command -v "$command_name" >/dev/null 2>&1; then
-            echo "[ERREUR] Commande requise introuvable : $command_name" >&2
+            print_message $'\033[31m' "[ERREUR] Commande requise introuvable : $command_name" >&2
             exit 1
         fi
     done
     DOWNLOAD_DIR="$(mktemp -d /tmp/geolith-download.XXXXXX)"
     trap 'rm -rf "$DOWNLOAD_DIR"' EXIT
 
-    echo "Telechargement des fichiers de l'installateur GeoLith..."
+    print_message $'\033[36m' "Telechargement des fichiers de l'installateur GeoLith..."
     curl -fsSL --connect-timeout 15 --retry 3 \
         "https://github.com/DreamerCG/geolith-neogeo-By-Direngrey/archive/refs/heads/main.zip" \
         -o "$DOWNLOAD_DIR/geolith.zip"
@@ -29,7 +38,7 @@ if [ -z "${BASH_SOURCE[0]:-}" ]; then
 
     INSTALLER="$DOWNLOAD_DIR/geolith-neogeo-By-Direngrey-main/install.sh"
     if [ ! -f "$INSTALLER" ]; then
-        echo "[ERREUR] Installateur absent de l'archive." >&2
+        print_message $'\033[31m' "[ERREUR] Installateur absent de l'archive." >&2
         exit 1
     fi
     chmod +x "$INSTALLER"
@@ -45,9 +54,10 @@ if [ "${GEOLITH_WORKER:-}" != "1" ]; then
     trap 'rm -rf "$SESSION_DIR"' EXIT
 
     if "$SCRIPT_PATH" && [ -f "$GEOLITH_STATUS" ]; then
-        echo "Redemarrez EmulationStation manuellement pour appliquer sa configuration."
+        print_message $'\033[33m' "Redemarrez EmulationStation manuellement pour appliquer sa configuration."
+        print_message $'\033[36m' "Script initial : @Direngrey"
     else
-        echo "[ERREUR] Installation incomplete. Consultez /tmp/geolith-install.log." >&2
+        print_message $'\033[31m' "[ERREUR] Installation incomplete. Consultez /tmp/geolith-install.log." >&2
         exit 1
     fi
     exit 0
@@ -60,17 +70,16 @@ if [ -t 1 ] && [ "${TERM:-dumb}" != "dumb" ] && [ -z "${NO_COLOR:-}" ]; then
         local line color
         while IFS= read -r line || [ -n "$line" ]; do
             case "$line" in
+                "") printf '\n'; continue ;;
                 *"[ERREUR]"*) color=$'\033[31m' ;;
-                *"[MANQUANT]"*|*"[OPTIONNEL]"*) color=$'\033[33m' ;;
+                *"[MANQUANT]"*|*"[OPTIONNEL]"*|*"BIOS absent"*|*"Sauvegardes :"*|*"sauvegardee"*) color=$'\033[33m' ;;
+                \[7/7\]*) color=$'\033[1;32m' ;;
                 \[[1-7]/7\]*) color=$'\033[1;36m' ;;
-                *"[OK]"*|"GEOLITH_CORE : core et fiche restaures."*) color=$'\033[32m' ;;
-                *) color="" ;;
+                *"[OK]"*|"      bios :"*|"      roms :"*) color=$'\033[32m' ;;
+                "===="*|"  INSTALLATION DE GEOLITH"*) color=$'\033[1;36m' ;;
+                *) color=$'\033[37m' ;;
             esac
-            if [ -n "$color" ]; then
-                printf '%s%s\033[0m\n' "$color" "$line"
-            else
-                printf '%s\n' "$line"
-            fi
+            printf '%s%s\033[0m\n' "$color" "$line"
         done
     }
     exec > >(set -o pipefail; tee "$LOG_FILE" | colorize) 2>&1
@@ -93,7 +102,7 @@ on_exit() {
     # Termine l'affichage et l'ecriture du journal avant le retour au lanceur.
     exec 1>&3 2>&4
     if ! wait "$LOG_PID"; then
-        echo "[ERREUR] Ecriture du journal ou affichage impossible : $LOG_FILE" >&2
+        print_message $'\033[31m' "[ERREUR] Ecriture du journal ou affichage impossible : $LOG_FILE" >&2
         result=1
     fi
     trap - EXIT
@@ -105,7 +114,7 @@ echo "============================================================"
 echo "  INSTALLATION DE GEOLITH SUR BATOCERA - SANS OVERLAY"
 echo "============================================================"
 
-echo "[1/7] Verification des prerequis et des fichiers..."
+printf '\n[1/7] Verification des prerequis et des fichiers...\n'
 if [ "$(id -u)" -ne 0 ]; then
     echo "[ERREUR] Lancez ce script en tant que root."
     exit 1
@@ -320,7 +329,7 @@ if [ "${GEOLITH_UPDATE:-0}" != "1" ]; then
 fi
 echo "      Version $VERSION ; architecture $ARCH."
 
-echo "[2/7] Telechargement et verification du core pour $ARCH..."
+printf '\n[2/7] Telechargement et verification du core pour %s...\n' "$ARCH"
 download "$CORE_URL" "$STAGE/core.zip"
 download "$INFO_URL" "$STAGE/geolith_libretro.info"
 if ! unzip -p "$STAGE/core.zip" geolith_libretro.so > "$STAGE/geolith_libretro.so" ||
@@ -332,7 +341,7 @@ printf '%s\n' "$LIBRETRO_ARCH" > "$STAGE/architecture"
 chmod 755 "$STAGE/geolith_libretro.so"
 chmod 644 "$STAGE/geolith_libretro.info" "$STAGE/architecture"
 
-echo "[3/7] Installation permanente et activation du service..."
+printf '\n[3/7] Installation permanente et activation du service...\n'
 cp "$SOURCE_SERVICE" "$STAGE/GEOLITH_CORE"
 chmod 755 "$STAGE/GEOLITH_CORE"
 mv -f "$STAGE/geolith_libretro.so" "$DATA_DIR/geolith_libretro.so"
@@ -340,8 +349,12 @@ mv -f "$STAGE/geolith_libretro.info" "$DATA_DIR/geolith_libretro.info"
 mv -f "$STAGE/architecture" "$DATA_DIR/architecture"
 mv -f "$STAGE/GEOLITH_CORE" "$SERVICE"
 
-# L'appel direct permet de detecter une erreur de copie immediatement.
-GEOLITH_SKIP_UPDATE=1 "$SERVICE" start
+# Affiche les details du service uniquement en cas d'erreur.
+if ! GEOLITH_SKIP_UPDATE=1 "$SERVICE" start > "$STAGE/service-start.log"; then
+    cat "$STAGE/service-start.log" >&2
+    echo "[ERREUR] Demarrage du service impossible ; voir $DATA_DIR/update.log." >&2
+    exit 1
+fi
 batocera-services enable GEOLITH_CORE
 ENABLED=0
 for service_name in $(batocera-settings-get system.services); do
@@ -355,7 +368,7 @@ if [ "$ENABLED" -ne 1 ]; then
 fi
 echo "      [OK] Service GEOLITH_CORE active."
 
-echo "[4/7] Configuration d'EmulationStation..."
+printf "\n[4/7] Configuration d'EmulationStation...\n"
 for config in es_systems_neogeocd.cfg es_systems_neogeo.cfg es_features_geolith.cfg; do
     cp "$SOURCE_CFG_DIR/$config" "$STAGE/$config"
     if [ -f "$ES_CFG_DIR/$config" ] && ! cmp -s "$STAGE/$config" "$ES_CFG_DIR/$config"; then
@@ -374,7 +387,7 @@ if [ -f "$RA_GEO_OPT" ]; then
     echo "      Anciennes options RetroArch sauvegardees : $backup"
 fi
 
-echo "[5/7] Installation et verification des BIOS et ROMs..."
+printf '\n[5/7] Installation et verification des BIOS et ROMs...\n'
 if [ "${GEOLITH_UPDATE:-0}" = "1" ]; then
     echo "      Mise a jour automatique : BIOS et ROMs existants conserves."
 else
@@ -387,7 +400,7 @@ else
     done
 fi
 
-echo "[6/7] Verification des BIOS dans /userdata/bios..."
+printf '\n[6/7] Verification des BIOS dans /userdata/bios...\n'
 MISSING_COUNT=0
 for bios in neocdz.zip neocd.zip neogeo.zip aes.zip; do
     if [ ! -f "/userdata/bios/$bios" ]; then
@@ -416,7 +429,7 @@ cp "$SCRIPT_DIR/VERSION" "$STAGE/VERSION"
 chmod 644 "$STAGE/VERSION"
 mv -f "$STAGE/VERSION" "$DATA_DIR/VERSION"
 
-echo "[7/7] Installation terminee sans batocera-save-overlay."
+printf '\n[7/7] Installation terminee sans batocera-save-overlay.\n'
 if [ "$MISSING_COUNT" -gt 0 ]; then
     echo "      $MISSING_COUNT BIOS absent(s) ; ajoutez ceux necessaires dans /userdata/bios."
 fi
