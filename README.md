@@ -41,9 +41,8 @@ Les versions existantes differentes sont sauvegardees avant
 remplacement. L'ancien fichier d'options RetroArch `neogeo.opt`, s'il existe,
 est egalement sauvegarde afin de laisser EmulationStation gerer les options.
 L'installation s'affiche uniquement dans le terminal qui l'a lancee, notamment
-en SSH. Le journal est disponible dans `/tmp/geolith-install.log`. Chaque
-etape est detaillee : controles, telechargements, service, configurations,
-copie des fichiers, checksums et verification des BIOS.
+en SSH. Le journal est disponible dans `/tmp/geolith-install.log`. Les etapes
+et les resultats sont resumes ; les erreurs et les sauvegardes sont signalees.
 
 L'installateur ne redemarre pas EmulationStation pour ne pas interrompre
 l'utilisateur. Les configurations seront prises en compte au prochain
