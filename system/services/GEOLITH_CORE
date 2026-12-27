@@ -1,6 +1,6 @@
 #!/bin/bash
 
-set -e
+set -eo pipefail
 
 DATA_DIR="/userdata/system/geolith"
 VERSION_URL="https://raw.githubusercontent.com/DreamerCG/geolith-neogeo-By-Direngrey/main/VERSION"
@@ -136,7 +136,19 @@ update_core() {
 
 case "${1:-}" in
     start)
-        restore
+        if ! {
+            printf '\n[%s] GEOLITH_CORE : demarrage du service.\n' "$(date '+%Y-%m-%d %H:%M:%S')"
+            if restore; then
+                echo "GEOLITH_CORE : core copie dans /usr/lib/libretro/geolith_libretro.so."
+                echo "GEOLITH_CORE : fiche copiee dans /usr/share/libretro/info/geolith_libretro.info."
+            else
+                echo "GEOLITH_CORE : echec de la restauration." >&2
+                exit 1
+            fi
+        } 2>&1 | tee -a "$LOG_FILE"; then
+            echo "GEOLITH_CORE : restauration ou journalisation impossible ; voir $LOG_FILE." >&2
+            exit 1
+        fi
         if [ "${GEOLITH_SKIP_UPDATE:-0}" != "1" ]; then
             "$0" update >> "$LOG_FILE" 2>&1 &
         fi

@@ -54,6 +54,7 @@ if [ "${GEOLITH_WORKER:-}" != "1" ]; then
 fi
 
 LOG_FILE="/tmp/geolith-install.log"
+exec 3>&1 4>&2
 if [ -t 1 ] && [ "${TERM:-dumb}" != "dumb" ] && [ -z "${NO_COLOR:-}" ]; then
     colorize() {
         local line color
@@ -72,10 +73,11 @@ if [ -t 1 ] && [ "${TERM:-dumb}" != "dumb" ] && [ -z "${NO_COLOR:-}" ]; then
             fi
         done
     }
-    exec > >(tee "$LOG_FILE" | colorize) 2>&1
+    exec > >(set -o pipefail; tee "$LOG_FILE" | colorize) 2>&1
 else
     exec > >(tee "$LOG_FILE") 2>&1
 fi
+LOG_PID=$!
 on_exit() {
     local result=$?
     if [ -n "${COPY_TMP:-}" ]; then
@@ -88,6 +90,14 @@ on_exit() {
         echo "[ERREUR] Installation interrompue (code $result). Voir /tmp/geolith-install.log."
         sleep 8
     fi
+    # Termine l'affichage et l'ecriture du journal avant le retour au lanceur.
+    exec 1>&3 2>&4
+    if ! wait "$LOG_PID"; then
+        echo "[ERREUR] Ecriture du journal ou affichage impossible : $LOG_FILE" >&2
+        result=1
+    fi
+    trap - EXIT
+    exit "$result"
 }
 trap on_exit EXIT
 
