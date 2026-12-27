@@ -54,7 +54,28 @@ if [ "${GEOLITH_WORKER:-}" != "1" ]; then
 fi
 
 LOG_FILE="/tmp/geolith-install.log"
-exec > >(tee "$LOG_FILE") 2>&1
+if [ -t 1 ] && [ "${TERM:-dumb}" != "dumb" ] && [ -z "${NO_COLOR:-}" ]; then
+    colorize() {
+        local line color
+        while IFS= read -r line || [ -n "$line" ]; do
+            case "$line" in
+                *"[ERREUR]"*) color=$'\033[31m' ;;
+                *"[MANQUANT]"*|*"[OPTIONNEL]"*) color=$'\033[33m' ;;
+                \[[1-7]/7\]*) color=$'\033[1;36m' ;;
+                *"[OK]"*|"GEOLITH_CORE : core et fiche restaures."*) color=$'\033[32m' ;;
+                *) color="" ;;
+            esac
+            if [ -n "$color" ]; then
+                printf '%s%s\033[0m\n' "$color" "$line"
+            else
+                printf '%s\n' "$line"
+            fi
+        done
+    }
+    exec > >(tee "$LOG_FILE" | colorize) 2>&1
+else
+    exec > >(tee "$LOG_FILE") 2>&1
+fi
 on_exit() {
     local result=$?
     if [ -n "${COPY_TMP:-}" ]; then

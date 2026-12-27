@@ -43,6 +43,8 @@ est egalement sauvegarde afin de laisser EmulationStation gerer les options.
 L'installation s'affiche uniquement dans le terminal qui l'a lancee, notamment
 en SSH. Le journal est disponible dans `/tmp/geolith-install.log`. Les etapes
 et les resultats sont resumes ; les erreurs et les sauvegardes sont signalees.
+Les couleurs s'affichent uniquement dans un terminal compatible ; definissez
+`NO_COLOR=1` pour les desactiver. Le journal ne contient pas de codes couleur.
 
 L'installateur ne redemarre pas EmulationStation pour ne pas interrompre
 l'utilisateur. Les configurations seront prises en compte au prochain
