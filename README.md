@@ -31,12 +31,8 @@ La progression s'affiche dans le terminal, sans interrompre l'ecran de jeu.
 
 ## Apres l'installation
 
-Redemarrez EmulationStation lorsque vous le souhaitez pour appliquer les
-nouveaux reglages. Vous pouvez aussi le faire en SSH :
-
-```bash
-batocera-es-swissknife --restart
-```
+Actualisez la liste des jeux dans EmulationStation pour prendre en compte
+l'installation.
 
 Les mises a jour de GeoLith et de son installateur sont verifiees
 automatiquement au demarrage de Batocera.
