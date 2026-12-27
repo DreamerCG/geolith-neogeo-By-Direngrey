@@ -55,7 +55,7 @@ if [ "${GEOLITH_WORKER:-}" != "1" ]; then
 
     if "$SCRIPT_PATH" && [ -f "$GEOLITH_STATUS" ]; then
         print_message $'\033[33m' "Actualisez la liste des jeux dans EmulationStation pour appliquer les changements."
-        print_message $'\033[36m' "Script initial : @Direngrey"
+        print_message $'\033[36m' "Script initial : @direngrey31"
     else
         print_message $'\033[31m' "[ERREUR] Installation incomplete. Consultez /tmp/geolith-install.log." >&2
         exit 1
