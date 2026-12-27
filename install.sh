@@ -54,7 +54,7 @@ if [ "${GEOLITH_WORKER:-}" != "1" ]; then
     trap 'rm -rf "$SESSION_DIR"' EXIT
 
     if "$SCRIPT_PATH" && [ -f "$GEOLITH_STATUS" ]; then
-        print_message $'\033[33m' "Actualisez la liste des jeux dans EmulationStation pour appliquer les changements."
+        print_message $'\033[33m' "Redemarrez Batocera, puis actualisez la liste des jeux dans EmulationStation."
         print_message $'\033[36m' "Script initial : @direngrey31"
     else
         print_message $'\033[31m' "[ERREUR] Installation incomplete. Consultez /tmp/geolith-install.log." >&2
@@ -350,7 +350,7 @@ mv -f "$STAGE/architecture" "$DATA_DIR/architecture"
 mv -f "$STAGE/GEOLITH_CORE" "$SERVICE"
 
 # Affiche les details du service uniquement en cas d'erreur.
-if ! GEOLITH_SKIP_UPDATE=1 "$SERVICE" start > "$STAGE/service-start.log"; then
+if ! GEOLITH_SKIP_UPDATE=1 GEOLITH_SKIP_ROM_SCAN=1 "$SERVICE" start > "$STAGE/service-start.log"; then
     cat "$STAGE/service-start.log" >&2
     echo "[ERREUR] Demarrage du service impossible ; voir $DATA_DIR/update.log." >&2
     exit 1
@@ -398,6 +398,10 @@ else
             echo "      $category : fichiers deja installes, copies inutiles."
         fi
     done
+    if ! "$SERVICE" scan-roms; then
+        echo "[ERREUR] Configuration automatique des ROMs Neo Geo impossible."
+        exit 1
+    fi
 fi
 
 printf '\n[6/7] Verification des BIOS dans /userdata/bios...\n'

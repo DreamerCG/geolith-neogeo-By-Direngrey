@@ -16,6 +16,9 @@ Script initial : @direngrey31.
   freeplay, menu DIP switch, mode quatre joueurs et overclocking.
 - Un service qui restaure le core au demarrage et verifie les mises a jour,
   sans sauvegarde de l'overlay Batocera.
+- L'installation puis le service au demarrage configurent GeoLith pour les
+  fichiers `.neo` et `.NEO` de `roms/neogeo`, y compris dans les
+  sous-dossiers. Les choix d'emulateur ou de core deja definis sont conserves.
 
 Les configurations existantes differentes sont sauvegardees avant remplacement.
 
@@ -31,8 +34,13 @@ La progression s'affiche dans le terminal, sans interrompre l'ecran de jeu.
 
 ## Apres l'installation
 
-Actualisez la liste des jeux dans EmulationStation pour prendre en compte
-l'installation.
+Redemarrez Batocera apres l'installation pour que les reglages des jeux `.neo`
+soient pris en compte, puis actualisez leur liste dans EmulationStation. Les
+nouveaux jeux `.neo` seront configures au prochain demarrage. Les jeux portant
+le meme nom de fichier partagent leurs reglages, meme dans des sous-dossiers
+differents.
+Les noms contenant `#`, `=` ou un retour a la ligne sont ignores et signales
+dans le journal du service.
 
 Les mises a jour de GeoLith et de son installateur sont verifiees
 automatiquement au demarrage de Batocera.

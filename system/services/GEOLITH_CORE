@@ -70,6 +70,69 @@ restore() (
     echo "GEOLITH_CORE : core et fiche restaures."
 )
 
+configure_neogeo_roms() (
+    local rom_dir="$1" config="$2" stage rom name key last_char count
+    if [ ! -d "$rom_dir" ]; then
+        echo "GEOLITH_CORE : dossier Neo Geo absent, scan ignore."
+        return 0
+    fi
+    if [ -L "$config" ] || [ ! -f "$config" ]; then
+        echo "GEOLITH_CORE : configuration absente ou non prise en charge : $config" >&2
+        return 1
+    fi
+
+    exec 8>"$DATA_DIR/.rom-scan.lock" || return 1
+    flock -x 8 || return 1
+    stage="$(mktemp -d "$DATA_DIR/.rom-scan.XXXXXX")" || return 1
+    trap 'rm -rf "$stage"' EXIT
+
+    if ! find "$rom_dir" -type f \( -name '*.neo' -o -name '*.NEO' \) -print0 > "$stage/roms"; then
+        echo "GEOLITH_CORE : scan des ROMs impossible : $rom_dir" >&2
+        return 1
+    fi
+    : > "$stage/keys" || return 1
+    while IFS= read -r -d '' rom; do
+        name="${rom##*/}"
+        case "$name" in
+            *'#'*|*'='*|*$'\n'*|*$'\r'*)
+                printf 'GEOLITH_CORE : nom de ROM non pris en charge : %q\n' "$rom" >&2
+                continue
+                ;;
+        esac
+        key="neogeo[\"$name\"]"
+        printf '%s\n' "$key" >> "$stage/keys" || return 1
+    done < "$stage/roms"
+
+    if ! awk '
+        FILENAME == ARGV[1] {
+            if ($0 !~ /^[#;]/ && (pos = index($0, "=")) > 0)
+                existing[substr($0, 1, pos - 1)] = 1
+            next
+        }
+        !seen[$0]++ && !existing[$0 ".emulator"] && !existing[$0 ".core"] {
+            print $0 ".emulator=libretro"
+            print $0 ".core=geolith"
+        }
+    ' "$config" "$stage/keys" > "$stage/additions"; then
+        echo "GEOLITH_CORE : lecture de la configuration impossible : $config" >&2
+        return 1
+    fi
+    if [ ! -s "$stage/additions" ]; then
+        echo "GEOLITH_CORE : aucune configuration Neo Geo a ajouter."
+        return 0
+    fi
+    last_char="$(tail -c 1 "$config")" || return 1
+    if [ -n "$last_char" ]; then
+        printf '\n' >> "$config" || return 1
+    fi
+    if ! cat "$stage/additions" >> "$config"; then
+        echo "GEOLITH_CORE : ecriture de la configuration impossible : $config" >&2
+        return 1
+    fi
+    count="$(awk 'END { print NR / 2 }' "$stage/additions")" || return 1
+    echo "GEOLITH_CORE : $count jeu(x) Neo Geo configure(s) pour Geolith."
+)
+
 update_installer() {
     local stage="$1" remote_version local_version file
     if ! download "$VERSION_URL" "$stage/remote-version"; then
@@ -145,6 +208,11 @@ case "${1:-}" in
                 echo "GEOLITH_CORE : echec de la restauration." >&2
                 exit 1
             fi
+            if [ "${GEOLITH_SKIP_ROM_SCAN:-0}" != "1" ] &&
+               ! configure_neogeo_roms /userdata/roms/neogeo /userdata/system/batocera.conf; then
+                echo "GEOLITH_CORE : echec de la configuration des ROMs Neo Geo." >&2
+                exit 1
+            fi
         } 2>&1 | tee -a "$LOG_FILE"; then
             echo "GEOLITH_CORE : restauration ou journalisation impossible ; voir $LOG_FILE." >&2
             exit 1
@@ -172,9 +240,15 @@ case "${1:-}" in
         fi
         exit "$UPDATE_RESULT"
         ;;
+    scan-roms)
+        if ! configure_neogeo_roms /userdata/roms/neogeo /userdata/system/batocera.conf 2>&1 | tee -a "$LOG_FILE"; then
+            echo "GEOLITH_CORE : echec du scan des ROMs ; voir $LOG_FILE." >&2
+            exit 1
+        fi
+        ;;
     is-newer)
         newer_version "${2:-}" "${3:-}"
         ;;
     stop) ;;
-    *) echo "Utilisation : GEOLITH_CORE {start|stop|update}" >&2; exit 1 ;;
+    *) echo "Utilisation : GEOLITH_CORE {start|stop|update|scan-roms}" >&2; exit 1 ;;
 esac
