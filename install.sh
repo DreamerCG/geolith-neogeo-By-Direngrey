@@ -44,27 +44,8 @@ if [ "${GEOLITH_WORKER:-}" != "1" ]; then
     export GEOLITH_STATUS="$SESSION_DIR/success" GEOLITH_WORKER=1
     trap 'rm -rf "$SESSION_DIR"' EXIT
 
-    export DISPLAY="${DISPLAY:-:0.0}"
-    if [ -n "${WAYLAND_DISPLAY:-}" ] && command -v foot >/dev/null 2>&1; then
-        foot --fullscreen --title="Installation Geolith" "$SCRIPT_PATH" || true
-    elif [ -n "${WAYLAND_DISPLAY:-}" ] && command -v weston-terminal >/dev/null 2>&1; then
-        weston-terminal --fullscreen --shell="$SCRIPT_PATH" || true
-    elif command -v xterm >/dev/null 2>&1 && [ -n "$DISPLAY" ]; then
-        xterm -fullscreen -bg black -fg green -fa "Monospace" -fs 14 \
-            -title "Installation Geolith" -e "$SCRIPT_PATH" || true
-    elif command -v fbterm >/dev/null 2>&1; then
-        fbterm -s 24 -- "$SCRIPT_PATH" || true
-    else
-        "$SCRIPT_PATH" || true
-        if command -v zenity >/dev/null 2>&1 && [ -f /tmp/geolith-install.log ]; then
-            zenity --text-info --title="Installation Geolith" --width=750 --height=500 \
-                --filename=/tmp/geolith-install.log --timeout=8 2>/dev/null || true
-        fi
-    fi
-
-    if [ -f "$GEOLITH_STATUS" ]; then
-        echo "Redemarrage d'EmulationStation..."
-        batocera-es-swissknife --restart
+    if "$SCRIPT_PATH" && [ -f "$GEOLITH_STATUS" ]; then
+        echo "Redemarrez EmulationStation manuellement pour appliquer sa configuration."
     else
         echo "[ERREUR] Installation incomplete. Consultez /tmp/geolith-install.log." >&2
         exit 1
@@ -99,7 +80,7 @@ if [ "$(id -u)" -ne 0 ]; then
     exit 1
 fi
 echo "      [OK] Droits root."
-for command_name in batocera-services batocera-settings-get batocera-es-swissknife unzip flock sha256sum; do
+for command_name in batocera-services batocera-settings-get unzip flock sha256sum; do
     if ! command -v "$command_name" >/dev/null 2>&1; then
         echo "[ERREUR] Commande requise introuvable : $command_name"
         exit 1
@@ -436,7 +417,3 @@ if [ "$MISSING_COUNT" -gt 0 ]; then
     echo "      $MISSING_COUNT BIOS absent(s) ; ajoutez ceux necessaires dans /userdata/bios."
 fi
 touch "${GEOLITH_STATUS:?Fichier de statut non defini}"
-if [ "${GEOLITH_UPDATE:-0}" != "1" ]; then
-    echo "      Redemarrage d'EmulationStation dans 6 secondes..."
-    sleep 6
-fi

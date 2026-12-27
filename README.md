@@ -1,7 +1,7 @@
 # GeoLith sur Batocera
 
-L'installateur telecharge le core GeoLith et ses metadonnees, configure
-EmulationStation pour Neo Geo et Neo Geo CD, puis redemarre EmulationStation.
+L'installateur telecharge le core GeoLith et ses metadonnees et configure
+EmulationStation pour Neo Geo et Neo Geo CD.
 Il n'utilise pas `batocera-save-overlay` : le core et ses metadonnees sont
 conserves dans `/userdata/system/geolith` et restaures au demarrage par le
 service `GEOLITH_CORE`.
@@ -40,9 +40,15 @@ configurations sont copiees vers `/userdata/system/configs/emulationstation`.
 Les versions existantes differentes sont sauvegardees avant
 remplacement. L'ancien fichier d'options RetroArch `neogeo.opt`, s'il existe,
 est egalement sauvegarde afin de laisser EmulationStation gerer les options.
-Le journal d'installation est disponible dans `/tmp/geolith-install.log`.
-L'ecran detaille chaque etape : controles prealables, telechargements, service,
-configurations, copie des fichiers, checksums et verification des BIOS.
+L'installation s'affiche uniquement dans le terminal qui l'a lancee, notamment
+en SSH. Le journal est disponible dans `/tmp/geolith-install.log`. Chaque
+etape est detaillee : controles, telechargements, service, configurations,
+copie des fichiers, checksums et verification des BIOS.
+
+L'installateur ne redemarre pas EmulationStation pour ne pas interrompre
+l'utilisateur. Les configurations seront prises en compte au prochain
+redemarrage ; si necessaire, lancez `batocera-es-swissknife --restart` en SSH
+au moment voulu.
 
 L'installateur copie les fichiers locaux de `bios` dans `/userdata/bios` et
 ceux de `roms` dans `/userdata/roms`, en conservant les sous-dossiers. Les
