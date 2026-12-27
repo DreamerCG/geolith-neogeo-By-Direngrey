@@ -3,6 +3,8 @@
 Installe GeoLith pour les jeux Neo Geo et Neo Geo CD, avec les BIOS et jeux de
 test fournis.
 
+Script initial : @Direngrey.
+
 ## Ce que l'installation ajoute
 
 - Le core GeoLith pour les cartouches Neo Geo et les jeux Neo Geo CD.
