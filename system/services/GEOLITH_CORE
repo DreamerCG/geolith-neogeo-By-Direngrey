@@ -71,7 +71,7 @@ restore() (
 )
 
 configure_neogeo_roms() (
-    local rom_dir="$1" config="$2" stage rom name key last_char count
+    local rom_dir="$1" config="$2" stage rom name key last_char count rom_count
     if [ ! -d "$rom_dir" ]; then
         echo "GEOLITH_CORE : dossier Neo Geo absent, scan ignore."
         return 0
@@ -91,6 +91,7 @@ configure_neogeo_roms() (
         return 1
     fi
     : > "$stage/keys" || return 1
+    rom_count=0
     while IFS= read -r -d '' rom; do
         name="${rom##*/}"
         case "$name" in
@@ -99,6 +100,7 @@ configure_neogeo_roms() (
                 continue
                 ;;
         esac
+        rom_count=$((rom_count + 1))
         key="neogeo[\"$name\"]"
         printf '%s\n' "$key" >> "$stage/keys" || return 1
     done < "$stage/roms"
@@ -118,7 +120,11 @@ configure_neogeo_roms() (
         return 1
     fi
     if [ ! -s "$stage/additions" ]; then
-        echo "GEOLITH_CORE : aucune configuration Neo Geo a ajouter."
+        if [ "$rom_count" -eq 0 ]; then
+            echo "GEOLITH_CORE : aucune ROM .neo ou .NEO trouvee dans $rom_dir."
+        else
+            echo "GEOLITH_CORE : $rom_count ROM(s) trouvee(s), aucune configuration a ajouter (reglages deja presents)."
+        fi
         return 0
     fi
     last_char="$(tail -c 1 "$config")" || return 1
