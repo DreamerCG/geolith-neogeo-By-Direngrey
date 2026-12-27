@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+*.sh text eol=lf
+/system/services/GEOLITH_CORE text eol=lf
+/VERSION text eol=lf

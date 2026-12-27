@@ -1,0 +1,168 @@
+#!/bin/bash
+
+set -e
+
+DATA_DIR="/userdata/system/geolith"
+VERSION_URL="https://raw.githubusercontent.com/DreamerCG/geolith-neogeo-By-Direngrey/main/VERSION"
+ARCHIVE_URL="https://github.com/DreamerCG/geolith-neogeo-By-Direngrey/archive/refs/heads/main.zip"
+ARCHIVE_ROOT="geolith-neogeo-By-Direngrey-main"
+LOG_FILE="/userdata/system/geolith/update.log"
+
+architecture() {
+    case "$(uname -m)" in
+        x86_64)        echo x86_64 ;;
+        aarch64|arm64) echo aarch64 ;;
+        armv7l)        echo armv7-neon-hf ;;
+        i686|i386)     echo x86 ;;
+        *) echo "GEOLITH_CORE : architecture non prise en charge." >&2; return 1 ;;
+    esac
+}
+
+valid_version() {
+    [[ "$1" =~ ^[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}$ ]]
+}
+
+newer_version() {
+    local remote_major remote_minor remote_patch local_major local_minor local_patch
+    valid_version "$1" && valid_version "$2" || return 1
+    IFS=. read -r remote_major remote_minor remote_patch <<< "$1"
+    IFS=. read -r local_major local_minor local_patch <<< "$2"
+    (( 10#$remote_major > 10#$local_major ||
+       (10#$remote_major == 10#$local_major && 10#$remote_minor > 10#$local_minor) ||
+       (10#$remote_major == 10#$local_major && 10#$remote_minor == 10#$local_minor &&
+        10#$remote_patch > 10#$local_patch) ))
+}
+
+download() {
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsSL --connect-timeout 15 --max-time 180 "$1" -o "$2" || return 1
+    elif command -v wget >/dev/null 2>&1; then
+        wget -q -T 180 -O "$2" "$1" || return 1
+    else
+        echo "GEOLITH_CORE : curl ou wget est necessaire." >&2
+        return 1
+    fi
+    [ -s "$2" ]
+}
+
+restore() (
+    local arch core_tmp info_tmp
+    arch="$(architecture)" || return 1
+    if [ ! -s "$DATA_DIR/architecture" ] ||
+       [ "$(cat "$DATA_DIR/architecture")" != "$arch" ] ||
+       [ ! -s "$DATA_DIR/geolith_libretro.so" ] ||
+       [ ! -s "$DATA_DIR/geolith_libretro.info" ]; then
+        echo "GEOLITH_CORE : fichiers absents ou architecture differente ; relancez install.sh." >&2
+        return 1
+    fi
+
+    mkdir -p /usr/lib/libretro /usr/share/libretro/info || return 1
+    core_tmp="$(mktemp /usr/lib/libretro/.geolith.XXXXXX)" || return 1
+    info_tmp=""
+    trap 'rm -f "$core_tmp" ${info_tmp:+"$info_tmp"}' EXIT
+    info_tmp="$(mktemp /usr/share/libretro/info/.geolith.XXXXXX)" || return 1
+    cp "$DATA_DIR/geolith_libretro.so" "$core_tmp" || return 1
+    cp "$DATA_DIR/geolith_libretro.info" "$info_tmp" || return 1
+    chmod 755 "$core_tmp" || return 1
+    chmod 644 "$info_tmp" || return 1
+    mv -f "$core_tmp" /usr/lib/libretro/geolith_libretro.so || return 1
+    mv -f "$info_tmp" /usr/share/libretro/info/geolith_libretro.info || return 1
+    echo "GEOLITH_CORE : core et fiche restaures."
+)
+
+update_installer() {
+    local stage="$1" remote_version local_version file
+    if ! download "$VERSION_URL" "$stage/remote-version"; then
+        echo "GEOLITH_CORE : verification de la version de l'installateur impossible." >&2
+        return 1
+    fi
+    remote_version="$(cat "$stage/remote-version")" || return 1
+    local_version="$(cat "$DATA_DIR/VERSION")" || return 1
+    if ! valid_version "$remote_version" || ! valid_version "$local_version"; then
+        echo "GEOLITH_CORE : version d'installateur invalide." >&2
+        return 1
+    fi
+    if ! newer_version "$remote_version" "$local_version"; then
+        echo "GEOLITH_CORE : installateur a jour ($local_version)."
+        return 0
+    fi
+    echo "GEOLITH_CORE : mise a jour de l'installateur $local_version vers $remote_version."
+    download "$ARCHIVE_URL" "$stage/installer.zip" || return 1
+    mkdir -p "$stage/package/system/configs/emulationstation" "$stage/package/system/services" || return 1
+    for file in VERSION install.sh system/services/GEOLITH_CORE \
+        system/configs/emulationstation/es_systems_neogeo.cfg \
+        system/configs/emulationstation/es_systems_neogeocd.cfg \
+        system/configs/emulationstation/es_features_geolith.cfg; do
+        if ! unzip -p "$stage/installer.zip" "$ARCHIVE_ROOT/$file" > "$stage/package/$file" ||
+           [ ! -s "$stage/package/$file" ]; then
+            echo "GEOLITH_CORE : fichier absent de la mise a jour : $file" >&2
+            return 1
+        fi
+    done
+    if [ "$(cat "$stage/package/VERSION")" != "$remote_version" ]; then
+        echo "GEOLITH_CORE : version distante modifiee pendant le telechargement ; nouvel essai au prochain demarrage." >&2
+        return 1
+    fi
+    GEOLITH_WORKER=1 GEOLITH_UPDATE=1 GEOLITH_STATUS="$stage/success" \
+        bash "$stage/package/install.sh"
+}
+
+update_core() {
+    local stage="$1" arch
+    arch="$(architecture)" || return 1
+    if [ ! -s "$DATA_DIR/architecture" ] || [ "$(cat "$DATA_DIR/architecture")" != "$arch" ]; then
+        echo "GEOLITH_CORE : architecture installee differente ; relancez install.sh." >&2
+        return 1
+    fi
+    download "https://buildbot.libretro.com/nightly/linux/$arch/latest/geolith_libretro.so.zip" "$stage/core.zip" || return 1
+    if ! unzip -p "$stage/core.zip" geolith_libretro.so > "$stage/core.so" ||
+       [ ! -s "$stage/core.so" ]; then
+        echo "GEOLITH_CORE : archive du core invalide." >&2
+        return 1
+    fi
+    download "https://raw.githubusercontent.com/libretro/libretro-super/master/dist/info/geolith_libretro.info" "$stage/core.info" || return 1
+    if cmp -s "$stage/core.so" "$DATA_DIR/geolith_libretro.so" &&
+       cmp -s "$stage/core.info" "$DATA_DIR/geolith_libretro.info"; then
+        echo "GEOLITH_CORE : core et fiche a jour."
+        return 0
+    fi
+    chmod 755 "$stage/core.so" || return 1
+    chmod 644 "$stage/core.info" || return 1
+    mv -f "$stage/core.so" "$DATA_DIR/geolith_libretro.so" || return 1
+    mv -f "$stage/core.info" "$DATA_DIR/geolith_libretro.info" || return 1
+    restore || return 1
+    echo "GEOLITH_CORE : core et fiche mis a jour."
+}
+
+case "${1:-}" in
+    start)
+        restore
+        if [ "${GEOLITH_SKIP_UPDATE:-0}" != "1" ]; then
+            "$0" update >> "$LOG_FILE" 2>&1 &
+        fi
+        ;;
+    update)
+        exec 9>"$DATA_DIR/.update.lock"
+        if ! flock -n 9; then
+            echo "GEOLITH_CORE : une installation ou mise a jour est deja en cours." >&2
+            exit 1
+        fi
+        STAGE="$(mktemp -d "$DATA_DIR/.update.XXXXXX")"
+        trap 'rm -rf "$STAGE"' EXIT
+        UPDATE_RESULT=0
+        if ! update_installer "$STAGE"; then
+            echo "GEOLITH_CORE : echec de la mise a jour de l'installateur." >&2
+            UPDATE_RESULT=1
+        fi
+        if ! update_core "$STAGE"; then
+            echo "GEOLITH_CORE : echec de la mise a jour du core." >&2
+            exit 1
+        fi
+        exit "$UPDATE_RESULT"
+        ;;
+    is-newer)
+        newer_version "${2:-}" "${3:-}"
+        ;;
+    stop) ;;
+    *) echo "Utilisation : GEOLITH_CORE {start|stop|update}" >&2; exit 1 ;;
+esac
